@@ -261,17 +261,40 @@ public class FamiliarBookItem extends Item {
     private boolean isPettingTamed(Entity entity, Player player) {
         if (!ModList.get().isLoaded("petting")) return false;
 
-        CompoundTag freshTag = new CompoundTag();
-        entity.save(freshTag);
+        CompoundTag saved = new CompoundTag();
+        entity.save(saved);
 
-        if (!freshTag.contains("NeoForgeData")) return false;
+        return isOwnedViaAttachment(saved, player) || isOwnedViaLegacyData(saved, player);
+    }
 
-        CompoundTag forgeData = freshTag.getCompound("NeoForgeData");
-        if (!forgeData.getBoolean("pettingtamed")) return false;
-        if (!forgeData.contains("ownerUUID")) return false;
+    private boolean isOwnedViaAttachment(CompoundTag saved, Player player) {
+        if (!saved.contains("neoforge:attachments", Tag.TAG_COMPOUND)) return false;
+        CompoundTag attachments = saved.getCompound("neoforge:attachments");
+        if (!attachments.contains("petting:pet_data", Tag.TAG_COMPOUND)) return false;
+
+        CompoundTag petData = attachments.getCompound("petting:pet_data");
+        if (!petData.getBoolean("tamed")) return false;
+        if (!petData.contains("owner", Tag.TAG_INT_ARRAY)) return false;
+
+        Tag ownerTag = petData.get("owner");
+        if (ownerTag == null) return false;
 
         try {
-            UUID ownerUUID = UUID.fromString(forgeData.getString("ownerUUID"));
+            return NbtUtils.loadUUID(ownerTag).equals(player.getUUID());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private boolean isOwnedViaLegacyData(CompoundTag saved, Player player) {
+        if (!saved.contains("NeoForgeData")) return false;
+
+        CompoundTag neoForgeData = saved.getCompound("NeoForgeData");
+        if (!neoForgeData.getBoolean("pettingtamed")) return false;
+        if (!neoForgeData.contains("ownerUUID")) return false;
+
+        try {
+            UUID ownerUUID = UUID.fromString(neoForgeData.getString("ownerUUID"));
             return ownerUUID.equals(player.getUUID());
         } catch (IllegalArgumentException e) {
             return false;
