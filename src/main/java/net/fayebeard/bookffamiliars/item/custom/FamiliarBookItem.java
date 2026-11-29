@@ -259,12 +259,35 @@ public class FamiliarBookItem extends Item {
     private boolean isPettingTamed(Entity entity, Player player) {
         if (!ModList.get().isLoaded("petting")) return false;
 
-        CompoundTag freshTag = new CompoundTag();
-        entity.save(freshTag);
+        CompoundTag saved = new CompoundTag();
+        entity.save(saved);
 
-        if (!freshTag.contains("ForgeData")) return false;
+        return isOwnedViaCapability(saved, player) || isOwnedViaLegacyData(saved, player);
+    }
 
-        CompoundTag forgeData = freshTag.getCompound("ForgeData");
+    private boolean isOwnedViaCapability(CompoundTag saved, Player player) {
+        if (!saved.contains("ForgeCaps", Tag.TAG_COMPOUND)) return false;
+        CompoundTag caps = saved.getCompound("ForgeCaps");
+        if (!caps.contains("petting:pet_data", Tag.TAG_COMPOUND)) return false;
+
+        CompoundTag petData = caps.getCompound("petting:pet_data");
+        if (!petData.getBoolean("tamed")) return false;
+        if (!petData.contains("owner", Tag.TAG_INT_ARRAY)) return false;
+
+        Tag ownerTag = petData.get("owner");
+        if (ownerTag == null) return false;
+
+        try {
+            return NbtUtils.loadUUID(ownerTag).equals(player.getUUID());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private boolean isOwnedViaLegacyData(CompoundTag saved, Player player) {
+        if (!saved.contains("ForgeCaps")) return false;
+
+        CompoundTag forgeData = saved.getCompound("ForgeData");
         if (!forgeData.getBoolean("pettingtamed")) return false;
         if (!forgeData.contains("ownerUUID")) return false;
 
